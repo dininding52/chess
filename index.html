@@ -40,7 +40,7 @@
   .ring{position:absolute;inset:5%;border-radius:50%;border:6px solid rgba(0,0,0,.22)}
   .pc{
     font-family:"Segoe UI Symbol","Apple Symbols","Noto Sans Symbols 2","DejaVu Sans",sans-serif;
-    font-size:min(8.6vh,60px);line-height:1;pointer-events:none;position:relative;z-index:1;
+    font-size:min(8.6vh,60px,10vw);line-height:1;pointer-events:none;position:relative;z-index:1;
     filter:drop-shadow(0 2px 2px rgba(0,0,0,.35));
   }
   .pc.w{color:#fdfdfd;text-shadow:0 0 1.5px #000,1px 0 #111,-1px 0 #111,0 1px #111,0 -1px #111}
@@ -574,6 +574,7 @@
     online.client = null;
     if (c) { try { c.end(true); } catch {} }
     online.topic = ''; online.code = ''; online.myColor = null; online.peerHere = false; online.applying = false;
+    try { history.replaceState(null, '', location.pathname); } catch {}
     updateOnlineUI();
   }
 
@@ -584,6 +585,7 @@
     online.myColor = color;
     online.code = code;
     online.topic = 'shahmaty/v1/' + code;
+    try { history.replaceState(null, '', '?join=' + code + (color === 'w' ? '&role=w' : '')); } catch {}
     resetLocal();
     state.flipped = color === 'b';
     buildBoard();
@@ -805,7 +807,8 @@
   if (joinFromUrl) {
     $('joinCode').value = normCode(joinFromUrl);
     setMode('online');
-    joinRoom(joinFromUrl);
+    if (q.get('role') === 'w') onlineStart('w', normCode(joinFromUrl));
+    else joinRoom(joinFromUrl);
   }
 
   window.__chess = { state, C, push, applyAnswer, goto, render, parseAnswer, setMode, save, online };
