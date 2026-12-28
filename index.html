@@ -1,0 +1,815 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Шахматы</title>
+<style>
+  :root{
+    --bg:#14151a; --panel:#1d1f25; --panel2:#252831; --line:#343841;
+    --text:#e9eaee; --muted:#98a0ac; --accent:#6ea8fe; --gold:#f0b429;
+    --light:#e8e0cc; --dark:#79906e;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;min-height:100%}
+  body{
+    background:radial-gradient(1100px 700px at 25% -10%,#20242c,#111216 65%);
+    color:var(--text);font:15px/1.45 "Segoe UI",system-ui,-apple-system,sans-serif;
+    display:flex;align-items:flex-start;justify-content:center;gap:22px;
+    padding:22px 18px;flex-wrap:wrap;
+  }
+  h1{font-size:16px;margin:0;font-weight:650;letter-spacing:.3px}
+  .sub{color:var(--muted);font-size:12px;margin:3px 0 12px}
+
+  /* ---------- доска ---------- */
+  .left{display:flex;flex-direction:column;gap:10px}
+  .board{
+    position:relative;width:min(76vh,540px,calc(100vw - 24px));aspect-ratio:1;display:grid;
+    grid-template-columns:repeat(8,1fr);grid-template-rows:repeat(8,1fr);
+    border-radius:10px;overflow:hidden;box-shadow:0 20px 55px rgba(0,0,0,.6),0 0 0 1px #000;
+    touch-action:manipulation;user-select:none;-webkit-tap-highlight-color:transparent;
+  }
+  .sq{position:relative;display:flex;align-items:center;justify-content:center;cursor:pointer;
+    -webkit-tap-highlight-color:transparent}
+  .sq.light{background:var(--light)}
+  .sq.dark{background:var(--dark)}
+  .sq.last::before{content:"";position:absolute;inset:0;background:var(--gold);opacity:.32}
+  .sq.sel::before{content:"";position:absolute;inset:0;background:var(--gold);opacity:.5}
+  .sq.check{box-shadow:inset 0 0 0 4px #e5484d,inset 0 0 24px rgba(229,72,77,.7)}
+  .dot{position:absolute;width:28%;height:28%;border-radius:50%;background:rgba(0,0,0,.22)}
+  .ring{position:absolute;inset:5%;border-radius:50%;border:6px solid rgba(0,0,0,.22)}
+  .pc{
+    font-family:"Segoe UI Symbol","Apple Symbols","Noto Sans Symbols 2","DejaVu Sans",sans-serif;
+    font-size:min(8.6vh,60px);line-height:1;pointer-events:none;position:relative;z-index:1;
+    filter:drop-shadow(0 2px 2px rgba(0,0,0,.35));
+  }
+  .pc.w{color:#fdfdfd;text-shadow:0 0 1.5px #000,1px 0 #111,-1px 0 #111,0 1px #111,0 -1px #111}
+  .pc.b{color:#0e1014;text-shadow:0 0 1px rgba(255,255,255,.35)}
+  .coords{position:absolute;font-size:10.5px;font-weight:700;color:rgba(0,0,0,.42);pointer-events:none}
+  .sq.dark .coords{color:rgba(255,255,255,.45)}
+  .rank{left:3px;top:3px}
+  .file{bottom:2px;right:4px}
+
+  /* ---------- панель ---------- */
+  .panel{width:352px;max-width:100%;display:flex;flex-direction:column;gap:11px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:13px;padding:13px 14px}
+  .row{display:flex;gap:7px;flex-wrap:wrap}
+  button{
+    background:var(--panel2);color:var(--text);border:1px solid var(--line);
+    border-radius:8px;padding:7px 11px;font:inherit;font-size:13px;cursor:pointer;
+    transition:background .12s,border-color .12s;
+  }
+  button:hover{border-color:#4d535e;background:#2c3038}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#0a1220;font-weight:650}
+  button.primary:hover{filter:brightness(1.07)}
+  button.on{background:#2f4a76;border-color:#4a7bc0;color:#dce9ff}
+  .tabs{display:flex;gap:4px;margin-bottom:12px;background:#13151a;padding:4px;border-radius:10px}
+  .tabs button{flex:1;border:0;background:transparent;padding:7px 4px;font-size:12.5px;border-radius:7px;color:var(--muted)}
+  .tabs button.active{background:var(--panel2);color:var(--text)}
+  .lbl{font-size:10.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.7px;margin-bottom:7px;font-weight:600}
+  .status{font-size:14px;min-height:21px;margin-top:11px}
+  .status b{color:var(--gold)}
+  .moves{height:168px;overflow:auto;font:12.5px/1.75 ui-monospace,Consolas,monospace;color:#cfd4dc;white-space:normal}
+  .moves .num{color:var(--muted);user-select:none}
+  .moves button{background:none;border:0;padding:0 5px;font:inherit;color:inherit;border-radius:4px}
+  .moves button:hover{background:#2b303a}
+  .moves button.cur{background:#2f4a76;color:#dce9ff}
+  textarea{width:100%;min-height:86px;background:#13151a;color:#cfd4dc;border:1px solid var(--line);border-radius:8px;
+    padding:9px;font:12.5px/1.55 ui-monospace,Consolas,monospace;resize:vertical}
+  input[type=text]{width:100%;background:#13151a;color:var(--text);border:1px solid var(--line);border-radius:8px;
+    padding:8px 9px;font:13px ui-monospace,Consolas,monospace}
+  textarea:focus,input:focus{outline:2px solid #2f4a76;outline-offset:1px;border-color:#4a7bc0}
+  .hint{font-size:11.5px;color:var(--muted);margin-top:7px;line-height:1.5}
+  .hidden{display:none!important}
+  .toast{position:fixed;left:50%;bottom:26px;transform:translate(-50%,18px);background:#2c313a;border:1px solid #40464f;
+    padding:9px 16px;border-radius:9px;font-size:13.5px;opacity:0;transition:.2s;pointer-events:none;z-index:60;max-width:80vw;text-align:center}
+  .toast.show{opacity:1;transform:translate(-50%,0)}
+  .promo{position:fixed;inset:0;z-index:70;background:rgba(8,9,12,.74);display:flex;align-items:center;justify-content:center;padding:16px}
+  .promoBox{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:15px 17px;text-align:center;
+    box-shadow:0 20px 60px rgba(0,0,0,.6)}
+  .promoBox .row{justify-content:center}
+  .promoBox button{width:64px;height:64px;padding:0;display:flex;align-items:center;justify-content:center;background:var(--light)}
+  .promoBox button:hover{background:#f2ecda;border-color:#8a9099}
+  .promoBox .pc{font-size:42px}
+  @media(max-width:920px){.panel{width:min(76vh,540px)}body{padding:10px;gap:12px}}
+</style>
+</head>
+<body>
+
+<div class="left">
+  <div id="board" class="board"></div>
+  <div class="row">
+    <button id="undo">↶ Отменить</button>
+    <button id="flip">⇅ Перевернуть</button>
+    <button id="reset">Новая партия</button>
+  </div>
+</div>
+
+<div class="panel">
+  <div class="card">
+    <h1>Шахматы</h1>
+    <div class="sub">Играйте вдвоём, по сети, против ИИ или через чат — со мной.</div>
+    <div class="tabs">
+      <button data-mode="human" class="active">Вдвоём</button>
+      <button data-mode="online">🌐 По сети</button>
+      <button data-mode="chat">Через чат</button>
+      <button data-mode="ai">Против ИИ</button>
+    </div>
+    <div class="status" id="status">Ход белых</div>
+  </div>
+
+  <div class="card hidden" id="onlinePanel">
+    <div id="onlineSetup">
+      <div class="lbl">Игра по сети</div>
+      <button class="primary" id="createRoom">Создать партию (я белые)</button>
+      <div class="lbl" style="margin-top:14px">Присоединиться по коду или ссылке</div>
+      <div class="row" style="flex-wrap:nowrap">
+        <input type="text" id="joinCode" placeholder="код партии" autocomplete="off" spellcheck="false">
+        <button id="joinRoom">Войти</button>
+      </div>
+      <div class="hint">Создатель получает код и ссылку — отправь их сопернику. Создатель играет белыми, соперник чёрными.</div>
+    </div>
+    <div id="onlineInfo" class="hidden">
+      <div class="lbl">Партия по сети</div>
+      <div class="hint" id="onlineStatus" style="margin-top:0"></div>
+      <div class="row" style="margin-top:9px">
+        <button class="primary" id="copyInvite">📋 Копировать ссылку</button>
+        <button id="leaveRoom">Отключиться</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="card" id="chatPanel">
+    <div class="lbl">1 · Запрос в чат</div>
+    <textarea id="fenOut" readonly></textarea>
+    <div class="row" style="margin-top:8px">
+      <button class="primary" id="copyPrompt">📋 Копировать</button>
+      <button id="copyFen">Только FEN</button>
+    </div>
+    <div class="lbl" style="margin-top:15px">2 · Принять мой ход</div>
+    <input type="text" id="moveIn" placeholder="e5   ·   Nf6   ·   e7e5">
+    <div class="row" style="margin-top:8px">
+      <button class="primary" id="applyMove">Применить</button>
+      <button id="pasteAnswer">Вставить ответ</button>
+    </div>
+    <div class="hint">Копируешь запрос → присылаешь в чат → мой ответ вставляешь как есть. Понимает и просто ход, и полный ответ с FEN.</div>
+  </div>
+
+  <div class="card hidden" id="aiPanel">
+    <div class="lbl">Сила движка (играет чёрными)</div>
+    <div class="row">
+      <button data-depth="1">Новичок</button>
+      <button data-depth="2" class="on">Лёгкий</button>
+      <button data-depth="3">Средний</button>
+    </div>
+    <div class="hint">«Средний» думает пару секунд.</div>
+  </div>
+
+  <div class="card">
+    <div class="lbl">Партия</div>
+    <div class="moves" id="moves"></div>
+    <div class="row" style="margin-top:9px">
+      <button id="exportPgn">Экспорт PGN</button>
+      <button id="pasteFen">Загрузить FEN</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+<div class="promo hidden" id="promo">
+  <div class="promoBox">
+    <div class="lbl">Превращение пешки</div>
+    <div class="row">
+      <button data-p="q"></button><button data-p="r"></button><button data-p="b"></button><button data-p="n"></button>
+    </div>
+  </div>
+</div>
+
+<script src="engine.js"></script>
+<script src="mqtt.min.js"></script>
+<script>
+(() => {
+  const C = window.Chess;
+  const GLYPH = { K:'♚',Q:'♛',R:'♜',B:'♝',N:'♞',P:'♟',k:'♚',q:'♛',r:'♜',b:'♝',n:'♞',p:'♟' };
+  const $ = id => document.getElementById(id);
+  const boardEl = $('board');
+
+  const state = { fen: C.START_FEN, hist: [], idx: 0, flipped: false, sel: null, mode: 'human', depth: 2, busy: false };
+
+  const cur = () => C.parseFEN(state.fen);
+  const cell = i => boardEl.querySelector('.sq[data-sq="' + i + '"]');
+
+  /* ---------------- отрисовка ---------------- */
+
+  function buildBoard() {
+    boardEl.innerHTML = '';
+    for (let vis = 0; vis < 64; vis++) {
+      const row = vis >> 3, col = vis & 7;
+      const r = state.flipped ? row : 7 - row;
+      const f = state.flipped ? 7 - col : col;
+      const i = r * 8 + f;
+      const d = document.createElement('div');
+      d.className = 'sq ' + ((f + r) % 2 ? 'light' : 'dark');
+      d.dataset.sq = i;
+      if (vis % 8 === 0) {
+        const c = document.createElement('div');
+        c.className = 'coords rank';
+        c.textContent = r + 1;
+        d.appendChild(c);
+      }
+      if (vis >= 56) {
+        const c = document.createElement('div');
+        c.className = 'coords file';
+        c.textContent = 'abcdefgh'[f];
+        d.appendChild(c);
+      }
+      d.addEventListener('pointerdown', e => { e.preventDefault(); onClick(i); });
+      boardEl.appendChild(d);
+    }
+    render();
+  }
+
+  function render() {
+    const s = cur();
+    const legal = C.legalMoves(s);
+    const targets = state.sel != null ? legal.filter(m => m.from === state.sel) : [];
+    const lastMv = state.hist[state.idx - 1];
+    const lastSqs = lastMv ? [C.fromAlg(lastMv.uci.slice(0, 2)), C.fromAlg(lastMv.uci.slice(2, 4))] : [];
+    const chkSq = C.inCheck(s) ? C.kingSq(s, s.turn) : -1;
+
+    for (let i = 0; i < 64; i++) {
+      const el = cell(i);
+      if (!el) continue;
+      el.className = 'sq ' + ((C.fileOf(i) + C.rankOf(i)) % 2 ? 'light' : 'dark');
+      el.querySelectorAll('.pc,.dot,.ring').forEach(n => n.remove());
+      if (lastSqs.includes(i)) el.classList.add('last');
+      if (i === state.sel) el.classList.add('sel');
+      if (i === chkSq) el.classList.add('check');
+
+      const p = s.board[i];
+      if (p) {
+        const g = document.createElement('div');
+        g.className = 'pc ' + (C.colorOf(p) === 'w' ? 'w' : 'b');
+        g.textContent = GLYPH[p];
+        el.appendChild(g);
+      }
+      const t = targets.find(m => m.to === i);
+      if (t) {
+        const d = document.createElement('div');
+        d.className = (p || t.ep) ? 'ring' : 'dot';
+        el.appendChild(d);
+      }
+    }
+    renderStatus();
+    renderMoves();
+    $('fenOut').value = chatPrompt();
+    save();
+  }
+
+  function renderStatus() {
+    const s = cur(), st = C.status(s);
+    const who = s.turn === 'w' ? 'белых' : 'чёрных';
+    const map = {
+      ok: `Ход ${who}`,
+      check: `<b>Шах!</b> Ход ${who}`,
+      checkmate: `<b>Мат!</b> Победа ${s.turn === 'w' ? 'чёрных' : 'белых'}`,
+      stalemate: '<b>Пат</b> — ничья',
+      draw50: '<b>Ничья</b> — правило 50 ходов',
+      material: '<b>Ничья</b> — недостаточно фигур',
+    };
+    $('status').innerHTML = map[st] || `Ход ${who}`;
+    return st;
+  }
+
+  function renderMoves() {
+    const box = $('moves');
+    box.innerHTML = '';
+    if (!state.hist.length) {
+      box.innerHTML = '<span class="num">Ходов пока нет</span>';
+      return;
+    }
+    let row = null;
+    state.hist.forEach((h, k) => {
+      if (k % 2 === 0) {
+        row = document.createElement('div');
+        const n = document.createElement('span');
+        n.className = 'num';
+        n.textContent = (k / 2 + 1) + '. ';
+        row.appendChild(n);
+        box.appendChild(row);
+      }
+      const b = document.createElement('button');
+      b.textContent = h.san;
+      if (k === state.idx - 1) b.className = 'cur';
+      b.onclick = () => goto(k + 1);
+      row.appendChild(b);
+    });
+    box.scrollTop = box.scrollHeight;
+  }
+
+  /* ---------------- механика ---------------- */
+
+  function goto(n) {
+    if (state.mode === 'online') { toast('В сетевой партии история недоступна для отката'); return; }
+    state.idx = Math.max(0, Math.min(n, state.hist.length));
+    state.fen = state.idx ? state.hist[state.idx - 1].fen : C.START_FEN;
+    state.sel = null;
+    render();
+  }
+
+  function push(m) {
+    const s = cur();
+    const rec = { pre: state.fen, fen: C.toFEN(C.makeMove(s, m)), uci: C.moveToUci(m), san: C.san(s, m) };
+    state.hist = state.hist.slice(0, state.idx);
+    state.hist.push(rec);
+    state.idx = state.hist.length;
+    state.fen = rec.fen;
+    state.sel = null;
+    const st = render();
+    if (state.mode === 'online') sendState();
+    if (st === 'checkmate') toast(`Мат! Победа ${s.turn === 'w' ? 'чёрных' : 'белых'}`);
+    else if (st === 'stalemate' || st === 'draw50' || st === 'material') toast('Ничья — партия окончена');
+    return st;
+  }
+
+  function onClick(i) {
+    if (state.busy) return;
+    const s = cur();
+    const st = C.status(s);
+    if (st === 'checkmate' || st === 'stalemate' || st === 'draw50' || st === 'material') { toast('Партия окончена'); return; }
+    if (state.mode === 'online') {
+      if (!online.myColor || !online.peerHere) { toast('Ждём соперника'); return; }
+      if (s.turn !== online.myColor) { toast('Сейчас ход соперника'); return; }
+    }
+    if (state.mode === 'ai' && s.turn === 'b') return;
+    if (state.mode === 'chat' && s.turn === 'b') { toast('Ход чёрных — отправь запрос в чат'); return; }
+
+    if (state.sel != null) {
+      const opts = C.legalMoves(s).filter(m => m.from === state.sel && m.to === i);
+      if (opts.length) {
+        if (opts.length > 1 && opts[0].promo) askPromotion(opts).then(mv => { push(mv); afterMove(); });
+        else { const r = push(opts[0]); if (r === 'check') toast('Шах!'); afterMove(); }
+        return;
+      }
+    }
+    const p = s.board[i];
+    state.sel = (p && C.colorOf(p) === s.turn) ? (state.sel === i ? null : i) : null;
+    render();
+  }
+
+  function askPromotion(opts) {
+    const box = $('promo'), color = cur().turn;
+    return new Promise(resolve => {
+      box.querySelectorAll('button').forEach(b => {
+        b.innerHTML = '';
+        const g = document.createElement('div');
+        g.className = 'pc ' + color;
+        g.textContent = GLYPH[color === 'w' ? b.dataset.p.toUpperCase() : b.dataset.p];
+        b.appendChild(g);
+        b.onclick = () => {
+          box.classList.add('hidden');
+          resolve(opts.find(o => o.promo === b.dataset.p) || opts[0]);
+        };
+      });
+      box.classList.remove('hidden');
+    });
+  }
+
+  function afterMove() {
+    if (state.mode === 'ai' && cur().turn === 'b') aiTurn();
+  }
+
+  function aiTurn() {
+    if (state.busy) return;
+    const st = C.status(cur());
+    if (!['ok', 'check'].includes(st)) return;
+    if (cur().turn !== 'b') return;
+    state.busy = true;
+    $('status').textContent = 'ИИ думает…';
+    setTimeout(() => {
+      const m = C.bestMove(cur(), state.depth);
+      state.busy = false;
+      if (m) push(m); else render();
+    }, 30);
+  }
+
+  /* ---------------- чат-режим ---------------- */
+
+  function chatPrompt() {
+    const s = cur(), st = C.status(s);
+    const stTxt = { ok: 'обычная позиция', check: 'ШАХ', checkmate: 'мат', stalemate: 'пат', draw50: 'ничья', material: 'ничья' }[st] || st;
+    return `Сыграй за ${s.turn === 'w' ? 'белых' : 'чёрных'}.\nFEN: ${state.fen}\nСтатус: ${stTxt}`;
+  }
+
+  function legalSans() {
+    return C.legalMoves(cur()).map(m => C.san(cur(), m)).join(' ');
+  }
+
+  function parseAnswer(text) {
+    const t = String(text || '').trim();
+    if (!t) return null;
+
+    const fenM = t.match(/((?:(?:[rnbqkpRNBQKP1-8]+\/){7}[rnbqkpRNBQKP1-8]+)\s+(?:w|b)\s+(?:-|[KQkq]{1,4})\s+(?:-|[a-h][1-8])(?:\s+\d+\s+\d+)?)?/);
+    const fen = fenM && fenM[1] ? fenM[1] : null;
+
+    let body = t;
+    if (fen) body = body.split(fen).join(' ');
+    body = body.replace(/\b(?:FEN|fen)\s*[:：=].*?(?=\n|$)/g, ' ');
+
+    const cands = [];
+    const push = s => { s = (s || '').trim(); if (s && !cands.includes(s)) cands.push(s); };
+
+    // явные метки: «Ход: Nf3»
+    for (const m of body.matchAll(/(?:ход|move|ответ|играю|сыграю|ставлю)\s*[:：=]?\s*([^\n,.;]+)/gi)) push(m[1]);
+
+    // ходы в нотации: Nf3, exd5, e8=Q, O-O-O
+    for (const m of body.matchAll(/\b(?:O-O(?:-O)?|[KQRBN][a-h1-8]{0,2}x?[a-h][1-8](?:=[QRBNqrbn])?|[a-h][1-8]x?[a-h][1-8](?:=[QRBNqrbn])?|[a-h][1-8][qrbn])\b/g)) push(m[0]);
+    for (const m of body.matchAll(/\b[a-h][1-8][a-h][1-8][qrbn]?\b/g)) push(m[0]);
+
+    // последняя строка / отдельные токены
+    body.split(/[\n,;()]+/).forEach(p => push(p.replace(/^[^a-zA-Z0-9O]+/, '')));
+
+    return { fen, cands };
+  }
+
+  function applyAnswer(text) {
+    const a = parseAnswer(text);
+    if (!a) return;
+
+    if (a.fen) {
+      let base;
+      try { base = C.parseFEN(a.fen); C.legalMoves(base); } catch { toast('Некорректный FEN в ответе'); return; }
+      let mv = null;
+      for (const c of a.cands) { mv = C.parseMove(base, c); if (mv) break; }
+      if (!mv) { toast('Мой ход не распознан. Возможные: ' + C.legalMoves(base).map(m => C.san(base, m)).slice(0, 12).join(' ')); return; }
+      state.hist = state.hist.slice(0, state.idx);
+      const san = C.san(base, mv);
+      const after = C.toFEN(C.makeMove(base, mv));
+      state.hist.push({ pre: a.fen, fen: after, uci: C.moveToUci(mv), san });
+      state.idx = state.hist.length;
+      state.fen = after;
+      state.sel = null;
+      const st = render();
+      if (st === 'checkmate') toast('Мат! Партия окончена');
+      else toast('Мой ход ' + san + ' принят — твой ход');
+      return;
+    }
+
+    const s = cur();
+    let mv = null;
+    for (const c of a.cands) { mv = C.parseMove(s, c); if (mv) break; }
+    if (!mv) { toast('Так ходить нельзя. Возможные: ' + legalSans()); return; }
+    state.hist = state.hist.slice(0, state.idx);
+    push(mv);
+    const st = C.status(cur());
+    if (st === 'checkmate') toast('Мат!');
+    else if (st === 'check') toast('Шах');
+    else if (['stalemate', 'draw50', 'material'].includes(st)) toast('Ничья');
+  }
+
+  /* ---------------- игра по сети ---------------- */
+
+  const BROKER = 'wss://broker.emqx.io:8084/mqtt';
+  const online = { client: null, topic: '', code: '', myColor: null, peerHere: false, applying: false };
+  let hiTimer = null;
+
+  function makeCode() {
+    const A = 'abcdefghjkmnpqrstuvwxyz23456789';
+    const r = crypto.getRandomValues(new Uint32Array(6));
+    let c = '';
+    for (const x of r) c += A[x % A.length];
+    return c;
+  }
+
+  function normCode(raw) {
+    const s = String(raw || '').trim();
+    const m = s.match(/[?&]join=([a-z0-9]+)/i);
+    return (m ? m[1] : s).toLowerCase().replace(/[^a-z0-9]/g, '');
+  }
+
+  function stopHi() { clearInterval(hiTimer); hiTimer = null; }
+
+  function startHi() {
+    stopHi();
+    if (!online.myColor) return;
+    const ping = () => {
+      if (online.peerHere || !online.myColor) { stopHi(); return; }
+      publish({ t: 'hi', from: online.myColor });
+    };
+    ping();
+    hiTimer = setInterval(ping, 2500);
+  }
+
+  function publish(obj) {
+    const c = online.client;
+    if (c && c.connected && online.topic) c.publish(online.topic, JSON.stringify(obj), { qos: 0 });
+  }
+
+  function sendState(force) {
+    if (state.mode !== 'online' || online.applying || !online.myColor) return;
+    if (!force && !online.peerHere) return;
+    publish({ t: 'sync', from: online.myColor, fen: state.fen, hist: state.hist, idx: state.idx });
+  }
+
+  function updateOnlineUI() {
+    const on = !!online.myColor;
+    $('onlineSetup').classList.toggle('hidden', on);
+    $('onlineInfo').classList.toggle('hidden', !on);
+    if (!on) return;
+    const role = online.myColor === 'w' ? 'белыми' : 'чёрными';
+    let s;
+    if (!online.client || !online.client.connected) s = 'Подключение к сети…';
+    else if (online.peerHere) s = `Ты играешь ${role}. Соперник на связи.`;
+    else s = `Ты играешь ${role}. Ждём соперника…`;
+    $('onlineStatus').textContent = s + ' Код: ' + online.code.toUpperCase();
+  }
+
+  function onNetMessage(d) {
+    if (!d || !d.from || d.from === online.myColor) return;
+    if (d.t === 'hi') {
+      if (d.from !== 'w' && d.from !== 'b') return;
+      online.peerHere = true;
+      stopHi();
+      updateOnlineUI();
+      if (online.myColor === 'w') sendState(true);
+      return;
+    }
+    if (d.t === 'bye') {
+      if (!online.peerHere) return;
+      online.peerHere = false;
+      updateOnlineUI();
+      toast('Соперник отключился');
+      startHi();
+      return;
+    }
+    if (d.t !== 'sync') return;
+    let ok = false;
+    try { C.parseFEN(d.fen); C.legalMoves(C.parseFEN(d.fen)); ok = true; } catch {}
+    if (!ok) return;
+    online.peerHere = true;
+    stopHi();
+    if (d.fen === state.fen && (d.idx || 0) === state.idx) { updateOnlineUI(); return; }
+    online.applying = true;
+    try {
+      state.hist = Array.isArray(d.hist) ? d.hist : [];
+      state.idx = Math.max(0, Math.min(+d.idx || 0, state.hist.length));
+      state.fen = d.fen;
+      state.sel = null;
+      const st = render();
+      if (st === 'checkmate') toast('Мат! Партия окончена');
+      else if (st === 'check') toast('Шах!');
+      else if (st !== 'ok') toast('Ничья — партия окончена');
+    } finally { online.applying = false; }
+    updateOnlineUI();
+  }
+
+  function resetLocal() {
+    state.hist = []; state.idx = 0; state.sel = null; state.fen = C.START_FEN;
+  }
+
+  function onlineStop() {
+    stopHi();
+    const c = online.client;
+    online.client = null;
+    if (c) { try { c.end(true); } catch {} }
+    online.topic = ''; online.code = ''; online.myColor = null; online.peerHere = false; online.applying = false;
+    updateOnlineUI();
+  }
+
+  function onlineStart(color, code) {
+    onlineStop();
+    if (!window.mqtt) { toast('Нет библиотеки сети: mqtt.min.js'); return; }
+    if (state.mode !== 'online') setMode('online');
+    online.myColor = color;
+    online.code = code;
+    online.topic = 'shahmaty/v1/' + code;
+    resetLocal();
+    state.flipped = color === 'b';
+    buildBoard();
+    updateOnlineUI();
+    let errShown = false;
+    const client = mqtt.connect(BROKER, {
+      clientId: 'shm-' + color + '-' + Math.random().toString(16).slice(2),
+      clean: true, reconnectPeriod: 2500, connectTimeout: 8000,
+      will: { topic: online.topic, payload: JSON.stringify({ t: 'bye', from: color }), qos: 0, retain: false },
+    });
+    online.client = client;
+    client.on('connect', () => {
+      if (online.client !== client) return;
+      errShown = false;
+      client.subscribe(online.topic, { qos: 0 }, err => {
+        if (online.client !== client) return;
+        if (err) return toast('Не удалось подключиться к комнате');
+        updateOnlineUI();
+        startHi();
+      });
+    });
+    client.on('message', (topic, buf) => {
+      if (online.client !== client || topic !== online.topic) return;
+      let d = null;
+      try { d = JSON.parse(buf.toString()); } catch {}
+      onNetMessage(d);
+    });
+    client.on('error', () => {
+      if (online.client !== client) return;
+      updateOnlineUI();
+      if (!errShown) { errShown = true; toast('Нет связи с сервером сети, пробуем ещё…'); }
+    });
+    client.on('offline', () => { if (online.client === client) updateOnlineUI(); });
+    client.on('close', () => { if (online.client === client) updateOnlineUI(); });
+  }
+
+  function joinRoom(raw) {
+    const code = normCode(raw);
+    if (code.length < 4) { toast('Введи код партии (или вставь ссылку)'); return; }
+    onlineStart('b', code);
+    toast('Подключаемся к партии ' + code.toUpperCase() + '…');
+  }
+
+  /* ---------------- утилиты ---------------- */
+
+  let tt;
+  function toast(msg) {
+    const t = $('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(tt);
+    tt = setTimeout(() => t.classList.remove('show'), 3400);
+  }
+
+  async function copyText(txt) {
+    try { await navigator.clipboard.writeText(txt); toast('Скопировано'); }
+    catch {
+      const ta = document.createElement('textarea');
+      ta.value = txt; ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); toast('Скопировано'); } catch { toast('Не удалось скопировать'); }
+      ta.remove();
+    }
+  }
+
+  function setMode(mode) {
+    if (state.mode === 'online' && mode !== 'online') { onlineStop(); state.flipped = false; }
+    state.mode = mode;
+    document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('active', b.dataset.mode === mode));
+    $('chatPanel').classList.toggle('hidden', mode !== 'chat');
+    $('aiPanel').classList.toggle('hidden', mode !== 'ai');
+    $('onlinePanel').classList.toggle('hidden', mode !== 'online');
+    updateOnlineUI();
+    render();
+    save();
+    if (mode === 'ai' && cur().turn === 'b') aiTurn();
+  }
+
+  /* ---------------- сохранение ---------------- */
+
+  const KEY = 'chess.v1';
+
+  function save() {
+    try {
+      localStorage.setItem(KEY, JSON.stringify({
+        fen: state.fen, hist: state.hist, idx: state.idx,
+        mode: state.mode === 'online' ? 'human' : state.mode, depth: state.depth, flipped: state.flipped,
+      }));
+    } catch {}
+  }
+
+  function load() {
+    try {
+      const raw = localStorage.getItem(KEY);
+      if (!raw) return false;
+      const d = JSON.parse(raw);
+      if (!d || !d.fen) return false;
+      C.legalMoves(C.parseFEN(d.fen));
+      Object.assign(state, {
+        fen: d.fen, hist: d.hist || [], idx: d.idx || 0,
+        mode: d.mode === 'online' ? 'human' : (d.mode || 'human'), depth: d.depth || 2, flipped: !!d.flipped,
+      });
+      return true;
+    } catch { return false; }
+  }
+
+  function pgn() {
+    const out = ['[Event "Домашняя партия"]', '[Site "chess"]', '[Date "' + new Date().toISOString().slice(0, 10) + '"]',
+      '[White "Игрок 1"]', '[Black "Игрок 2"]', '[Result "*"]', ''];
+    let line = '', n = 1;
+    state.hist.forEach((h, k) => {
+      if (k % 2 === 0) line += n++ + '. ';
+      line += h.san + ' ';
+      if (line.length > 76) { out.push(line.trim()); line = ''; }
+    });
+    if (line.trim()) out.push(line.trim());
+    return out.join('\n');
+  }
+
+  /* ---------------- события ---------------- */
+
+  document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => setMode(b.dataset.mode));
+  document.querySelectorAll('#aiPanel button').forEach(b => b.onclick = () => {
+    state.depth = +b.dataset.depth;
+    document.querySelectorAll('#aiPanel button').forEach(x => x.classList.toggle('on', x === b));
+  });
+
+  $('reset').onclick = () => {
+    if (state.mode === 'online' && online.myColor !== 'w') { toast('Новую партию начинает создатель (белые)'); return; }
+    resetLocal();
+    render();
+    if (state.mode === 'online') sendState(true);
+    if (state.mode === 'ai') aiTurn();
+  };
+
+  $('undo').onclick = () => {
+    if (state.mode === 'online') { toast('В сетевой партии отмена недоступна'); return; }
+    if (!state.hist.length) return;
+    const back = state.mode === 'ai' && state.idx >= 2 ? 2 : 1;
+    goto(state.idx - back);
+  };
+
+  $('createRoom').onclick = () => {
+    const code = makeCode();
+    onlineStart('w', code);
+    if (online.myColor === 'w') toast('Партия создана. Код: ' + code.toUpperCase());
+  };
+  $('joinRoom').onclick = () => joinRoom($('joinCode').value);
+  $('joinCode').addEventListener('keydown', e => { if (e.key === 'Enter') joinRoom(e.target.value); });
+  $('copyInvite').onclick = () => {
+    if (!online.code) return;
+    copyText(location.origin + location.pathname + '?join=' + online.code);
+  };
+  $('leaveRoom').onclick = () => { onlineStop(); toast('Отключено'); };
+
+  $('flip').onclick = () => { state.flipped = !state.flipped; buildBoard(); };
+
+  $('copyPrompt').onclick = () => copyText(chatPrompt());
+  $('copyFen').onclick = () => copyText(state.fen);
+
+  $('applyMove').onclick = () => { applyAnswer($('moveIn').value); $('moveIn').value = ''; };
+  $('moveIn').addEventListener('keydown', e => {
+    if (e.key === 'Enter') { applyAnswer(e.target.value); e.target.value = ''; }
+  });
+  $('pasteAnswer').onclick = async () => {
+    try {
+      const t = await navigator.clipboard.readText();
+      if (!t) return toast('Буфер обмена пуст');
+      applyAnswer(t);
+    } catch {
+      toast('Браузер не дал доступ к буферу — вставь в поле вручную');
+      $('moveIn').focus();
+    }
+  };
+
+  $('pasteFen').onclick = async () => {
+    if (state.mode === 'online') { toast('В сетевой партии загрузка FEN недоступна'); return; }
+    let f = null;
+    try { f = (await navigator.clipboard.readText()).trim(); } catch {}
+    if (!f) f = prompt('Вставь FEN:', state.fen);
+    if (!f) return;
+    try {
+      const s = C.parseFEN(f);
+      C.legalMoves(s);
+      state.hist = []; state.idx = 0;
+      state.fen = C.toFEN(s);
+      state.sel = null;
+      render();
+      toast('Позиция загружена');
+      if (state.mode === 'ai' && cur().turn === 'b') aiTurn();
+    } catch { toast('Некорректный FEN'); }
+  };
+
+  $('exportPgn').onclick = () => copyText(pgn());
+
+  document.addEventListener('keydown', e => {
+    if (['TEXTAREA', 'INPUT'].includes(e.target.tagName)) return;
+    if (e.key === 'ArrowLeft') $('undo').onclick();
+    if (e.key === 'ArrowRight') goto(state.idx + 1);
+    if (e.key.toLowerCase() === 'f') $('flip').onclick();
+  });
+
+  const q = new URLSearchParams(location.search);
+  const fromUrl = q.get('fen');
+  const joinFromUrl = q.get('join');
+  if (fromUrl && !joinFromUrl) {
+    try { const s = C.parseFEN(fromUrl); C.legalMoves(s); state.fen = C.toFEN(s); } catch {}
+  } else {
+    load();
+  }
+
+  buildBoard();
+  document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('active', b.dataset.mode === state.mode));
+  $('chatPanel').classList.toggle('hidden', state.mode !== 'chat');
+  $('aiPanel').classList.toggle('hidden', state.mode !== 'ai');
+  $('onlinePanel').classList.toggle('hidden', state.mode !== 'online');
+  document.querySelectorAll('#aiPanel button').forEach(b => b.classList.toggle('on', +b.dataset.depth === state.depth));
+
+  if (joinFromUrl) {
+    $('joinCode').value = normCode(joinFromUrl);
+    setMode('online');
+    joinRoom(joinFromUrl);
+  }
+
+  window.__chess = { state, C, push, applyAnswer, goto, render, parseAnswer, setMode, save, online };
+})();
+</script>
+</body>
+</html>
